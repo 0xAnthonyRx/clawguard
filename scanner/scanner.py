@@ -29,6 +29,17 @@ RULES = [
 ]
 
 SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv"}
+REDACT_RULES = {"CG001", "CG002", "CG003"}
+
+def make_snippet(rule_id, line):
+    text = line.strip()[:160]
+    if rule_id not in REDACT_RULES:
+        return text
+    # Preserve the assignment shape, never the secret value.
+    text = re.sub(r"""(['"])[^'"]*(['"])""", r"\1[REDACTED]\2", text)
+    text = re.sub(r"\bAKIA[0-9A-Z]{16}\b", "[REDACTED]", text)
+    text = re.sub(r"-----BEGIN .*?PRIVATE KEY-----", "[REDACTED PRIVATE KEY HEADER]", text)
+    return text
 TEXT_EXT = {".py", ".js", ".ts", ".sh", ".yml", ".yaml", ".json", ".env", ".txt", ".md"}
 
 def scan_file(path: Path, root: Path):
@@ -43,7 +54,7 @@ def scan_file(path: Path, root: Path):
                 findings.append({
                     "rule": rule_id, "severity": severity, "title": title,
                     "file": str(path.relative_to(root)), "line": lineno,
-                    "snippet": line.strip()[:160],
+                    "snippet": make_snippet(rule_id, line),
                 })
     return findings
 
